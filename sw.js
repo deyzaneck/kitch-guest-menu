@@ -1,4 +1,4 @@
-const CACHE_NAME = "kitch-menu-v4";
+const CACHE_NAME = "kitch-menu-v5";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
