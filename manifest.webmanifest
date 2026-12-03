@@ -1,0 +1,17 @@
+{
+  "name": "Kitch — Барное меню",
+  "short_name": "Kitch Бар",
+  "description": "Цифровое барное меню Kitch для быстрого заказа у стойки без лишних слов.",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0B0507",
+  "theme_color": "#0B0507",
+  "icons": [
+    {
+      "src": "./assets/brand/kitch-wordmark.png",
+      "sizes": "480x320",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0507">
+  <meta name="description" content="Kitch — барное меню для быстрого и тихого заказа у стойки без лишних слов.">
+  <title>Kitch — Барное меню</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./assets/brand/kitch-wordmark.png">
+  <link rel="preload" href="./assets/fonts/FSRenaissanceProRg.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <div class="ambient-canvas" aria-hidden="true"></div>
+  <a class="skip-link" href="#menuContainer">Перейти к меню</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-wordmark" role="img" aria-label="Kitch"></span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <h1 class="brand-heading">
+          <span>ВЫБЕРИТЕ</span>
+          <span>НАПИТКИ</span>
+        </h1>
+      </div>
+    </div>
+  </header>
+
+  <nav class="cat-dock" aria-label="Разделы барного меню">
+    <div class="cat-dock-inner">
+      <div class="fade-strip">
+        <div id="categoryTabs" class="cat-tabs" role="tablist" aria-label="Разделы бара"></div>
+      </div>
+    </div>
+  </nav>
+
+  <section class="controls-bar" aria-label="Поиск и фильтры">
+    <div class="controls-inner">
+      <div id="repeatOrderBanner" class="repeat-banner" hidden>
+        <div class="repeat-info">
+          <span class="repeat-label">Прошлый раунд</span>
+          <span id="repeatOrderSummary" class="repeat-summary"></span>
+        </div>
+        <button id="repeatOrderBtn" class="btn btn-gold repeat-btn" type="button">Повторить</button>
+      </div>
+
+      <div class="search-wrap">
+        <span id="searchIconSlot" class="search-icon" aria-hidden="true"></span>
+        <label class="sr-only" for="searchInput">Поиск по напиткам</label>
+        <input
+          id="searchInput"
+          class="search-input"
+          type="search"
+          inputmode="search"
+          autocomplete="off"
+          placeholder="Поиск по напиткам…"
+        >
+        <button id="searchClear" class="search-clear" type="button" aria-label="Очистить поиск" hidden></button>
+      </div>
+
+      <div class="fade-strip">
+        <div id="moodChips" class="mood-chips" role="group" aria-label="Быстрые фильтры вкуса и формата"></div>
+      </div>
+    </div>
+  </section>
+
+  <main id="menuContainer" class="menu-main" tabindex="-1"></main>
+
+  <!-- Плавающая нижняя панель корзины -->
+  <div id="cartDock" class="cart-dock" hidden>
+    <div id="dockUpsellHint" class="dock-upsell" hidden>
+      <span id="dockUpsellText" class="dock-upsell-text"></span>
+      <button id="dockUpsellApply" class="dock-upsell-btn" type="button"></button>
+    </div>
+
+    <div class="cart-bar">
+      <button id="openCartBtn" class="cart-summary-btn" type="button" aria-haspopup="dialog" aria-controls="cartDrawer">
+        <span class="cart-icon-wrap" aria-hidden="true">
+          <span id="cartIconSlot" class="cart-icon"></span>
+          <span id="cartQtyBadge" class="cart-qty-badge mono">0</span>
+        </span>
+        <span class="cart-summary-meta">
+          <span id="cartTotalLabel" class="cart-total mono">0 ₽</span>
+          <span class="cart-sub-row">
+            <span id="cartCountLabel" class="cart-count-text">0 позиций</span>
+            <span id="cartUpsellBadge" class="upsell-dot" hidden>Выгода</span>
+          </span>
+        </span>
+      </button>
+
+      <button id="openReceiptBtn" class="cart-order-btn" type="button">
+        <span class="cart-order-label">
+          <span>ОФОРМИТЬ</span>
+          <span>ЗАКАЗ</span>
+        </span>
+        <span id="cartChevronSlot" class="cart-order-chevron" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Детальная карточка напитка (Product Detail Bottom Sheet) -->
+  <div id="productModal" class="drawer-backdrop" hidden role="presentation">
+    <section class="drawer-sheet product-sheet" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+      <div class="product-hero">
+        <div class="drawer-handle drawer-handle--overlay" aria-hidden="true"></div>
+        <button id="closeProductBtn" class="icon-close icon-close--floating" type="button" aria-label="Закрыть карточку напитка"></button>
+        <div id="productHeroMedia" class="product-hero-media"></div>
+        <div id="productHeroBadge" class="product-hero-badge" hidden></div>
+      </div>
+
+      <div id="productModalBody" class="drawer-body product-body"></div>
+
+      <footer id="productModalFoot" class="drawer-foot product-foot"></footer>
+    </section>
+  </div>
+
+  <!-- Корзина и рекомендации (Bottom Drawer) -->
+  <div id="cartDrawer" class="drawer-backdrop" hidden role="presentation">
+    <section class="drawer-sheet" role="dialog" aria-modal="true" aria-labelledby="cartDrawerTitle">
+      <div class="drawer-handle" aria-hidden="true"></div>
+      <header class="drawer-head">
+        <div class="drawer-head-text">
+          <h2 id="cartDrawerTitle" class="drawer-title">Ваш заказ</h2>
+          <p id="cartDrawerSub" class="drawer-sub"></p>
+        </div>
+        <button id="closeCartBtn" class="icon-close" type="button" aria-label="Закрыть корзину"></button>
+      </header>
+
+      <div class="drawer-body">
+        <div id="cartLinesList" class="cart-lines"></div>
+
+        <section id="upsellSection" class="upsell-box" hidden aria-label="Рекомендации к заказу">
+          <div class="upsell-box-head">
+            <span class="upsell-box-title">Рекомендуем к заказу</span>
+            <span class="upsell-box-note">по выгодному меню</span>
+          </div>
+          <div id="upsellCards" class="upsell-cards"></div>
+        </section>
+
+        <section class="payment-box" aria-label="Способ оплаты">
+          <span class="payment-label">Оплата на баре</span>
+          <div class="seg-group" role="group" aria-label="Выбор способа оплаты">
+            <button id="payCardBtn" class="seg-btn" data-payment="card" type="button" aria-pressed="true">Картой</button>
+            <button id="payCashBtn" class="seg-btn" data-payment="cash" type="button" aria-pressed="false">Наличными</button>
+          </div>
+        </section>
+      </div>
+
+      <footer class="drawer-foot">
+        <button id="clearCartBtn" class="btn btn-ghost clear-cart-btn" type="button"></button>
+        <button id="drawerOrderBtn" class="btn btn-gold drawer-order-cta" type="button">
+          Показать заказ · <span id="drawerTotalLabel" class="mono">0 ₽</span>
+        </button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Выбор вкуса / Набора из 5 настоек -->
+  <div id="pickerModal" class="drawer-backdrop" hidden role="presentation">
+    <section class="drawer-sheet" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+      <div class="drawer-handle" aria-hidden="true"></div>
+      <header class="drawer-head">
+        <div class="drawer-head-text">
+          <h2 id="pickerTitle" class="drawer-title">Выбор вкуса</h2>
+          <p id="pickerSub" class="drawer-sub"></p>
+        </div>
+        <button id="closePickerBtn" class="icon-close" type="button" aria-label="Закрыть окно выбора"></button>
+      </header>
+      <div id="pickerBody" class="drawer-body"></div>
+      <footer id="pickerFoot" class="drawer-foot" hidden>
+        <button id="pickerQuickFillBtn" class="btn btn-secondary" type="button">Собрать хиты</button>
+        <button id="pickerConfirmBtn" class="btn btn-gold drawer-order-cta" type="button" disabled>
+          Добавить набор
+        </button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Одноэкранный чек бармену (СТРОГО БЕЗ ПРОКРУТКИ, СВЕТЛАЯ БУМАГА) -->
+  <div id="receiptModal" class="receipt-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="receiptHeading">
+    <div id="receiptSheet" class="receipt-sheet" data-density="xl">
+      <header class="receipt-head">
+        <div class="receipt-brand">
+          <img class="receipt-wordmark" src="./assets/brand/kitch-wordmark.png" alt="Kitch" width="72" height="48">
+          <div class="receipt-title-wrap">
+            <h2 id="receiptHeading" class="receipt-heading">Заказ на бар</h2>
+            <span id="receiptMeta" class="receipt-meta mono"></span>
+          </div>
+        </div>
+        <button id="flipReceiptBtn" class="flip-btn" type="button" aria-pressed="false" title="Перевернуть экран к бармену"></button>
+      </header>
+
+      <div class="receipt-cols" aria-hidden="true">
+        <span>Напиток</span>
+        <span class="receipt-col-right">Кол-во · Сумма</span>
+      </div>
+
+      <div id="receiptItems" class="receipt-items"></div>
+
+      <footer class="receipt-foot">
+        <div class="receipt-pay-row">
+          <span class="receipt-pay-label">Оплата</span>
+          <div class="receipt-pay-switch" role="group" aria-label="Способ оплаты на чеке">
+            <button id="rcptPayCard" class="rcpt-pay-btn" data-payment="card" type="button" aria-pressed="true">Картой</button>
+            <button id="rcptPayCash" class="rcpt-pay-btn" data-payment="cash" type="button" aria-pressed="false">Наличными</button>
+          </div>
+        </div>
+
+        <div class="receipt-total-bar">
+          <div>
+            <span class="receipt-total-title">ИТОГО К ОПЛАТЕ</span>
+            <span id="receiptCountMeta" class="receipt-count-meta mono"></span>
+          </div>
+          <span id="receiptGrandTotal" class="receipt-grand-total mono">0 ₽</span>
+        </div>
+
+        <div class="receipt-actions">
+          <button id="receiptEditBtn" class="rcpt-action-btn" type="button"></button>
+          <button id="receiptDoneBtn" class="rcpt-action-btn rcpt-action-btn--primary" type="button">Новый заказ</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText" class="toast-text"></span>
+    <button id="toastUndoBtn" class="toast-undo" type="button" hidden>Отменить</button>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

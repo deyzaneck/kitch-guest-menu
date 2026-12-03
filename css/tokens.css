@@ -1,0 +1,89 @@
+/* ==========================================================================
+ * KITCH Guest Menu — Nocturnal Obsidian-Burgundy & Champagne Gold Tokens
+ * г. Жуковский, ул. Менделеева, 14
+ * ========================================================================== */
+
+@font-face {
+  font-family: "FSRenaissanceProRg";
+  src: url("../assets/fonts/FSRenaissanceProRg.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Ночной обсидианово-бордовый холст */
+  --bg: #090406;
+  --bg-deep: #0B0507;
+  --surface: #13090C;
+  --surface-2: #1B0D12;
+  --surface-3: #261219;
+  --surface-inset: #0E0608;
+  --surface-dock: #1A0B10;
+
+  /* Тексты (WCAG AA >= 4.5:1 на обсидиане) */
+  --fg: #FAF6F1;
+  --fg-soft: #DFD2C8;
+  --muted: #B8A8A0;
+
+  /* Деликатные контуры шампань */
+  --border-subtle: rgba(250, 246, 241, 0.08);
+  --border: rgba(232, 194, 132, 0.18);
+  --border-strong: rgba(232, 194, 132, 0.34);
+
+  /* Шампань-золото (фирменный акцент Kitch) */
+  --gold: #E8C284;
+  --gold-bright: #F2CE92;
+  --gold-deep: #C99552;
+  --gold-fg: #140B0D;
+  --gold-soft: rgba(232, 194, 132, 0.14);
+  --gold-bd: rgba(232, 194, 132, 0.52);
+  --gold-grad: linear-gradient(135deg, #F6D298 0%, #E7BE7D 52%, #D9A25F 100%);
+
+  /* Рубиново-бордовый акцент (активная категория, фильтр, Хит, бейдж) */
+  --ruby-top: #961234;
+  --ruby-mid: #740B25;
+  --ruby-bot: #4C0719;
+  --ruby-grad: linear-gradient(180deg, #981335 0%, #52071B 100%);
+  --ruby-pill-grad: linear-gradient(180deg, #8E1030 0%, #4C0719 100%);
+  --ruby-border: rgba(229, 64, 102, 0.72);
+  --ruby-badge: #D11947;
+  --ruby-soft: rgba(142, 16, 48, 0.24);
+  --ruby-glow: rgba(110, 14, 40, 0.38);
+
+  /* Семантика выгоды / предупреждений */
+  --save: #5FD1B8;
+  --save-soft: rgba(95, 209, 184, 0.12);
+  --save-bd: rgba(95, 209, 184, 0.36);
+  --danger: #F06A78;
+  --focus: #F2CE92;
+
+  /* Типографика (только локальные и системные шрифты, 0 внешних запросов) */
+  --font-display: "FSRenaissanceProRg", "Georgia", "Times New Roman", serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  /* Сетка отступов (строго кратна 4px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Радиусы */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  /* Плавность */
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-med: 220ms;
+  --shadow-dock: 0 12px 32px rgba(0, 0, 0, 0.68);
+  --shadow-sheet: 0 -12px 40px rgba(0, 0, 0, 0.72);
+}
