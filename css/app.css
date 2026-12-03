@@ -533,7 +533,7 @@ a:focus-visible {
 .item-card {
   position: relative;
   isolation: isolate;
-  min-height: 184px;
+  min-height: 204px;
   border-radius: var(--r-lg);
   border: 1px solid var(--border);
   background:
@@ -566,12 +566,12 @@ a:focus-visible {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 58%;
+  width: 62%;
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 68%, transparent 98%);
-  mask-image: linear-gradient(to right, #000 0%, #000 68%, transparent 98%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 66%, transparent 98%);
+  mask-image: linear-gradient(to right, #000 0%, #000 66%, transparent 98%);
 }
 
 .card-media img {
@@ -580,15 +580,15 @@ a:focus-visible {
   object-fit: contain;
   object-position: center bottom;
   display: block;
-  transform: scale(1.24);
-  transform-origin: 45% 76%;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 100%);
+  transform: scale(1.42);
+  transform-origin: 44% 72%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 100%);
 }
 
 .item-card.is-bottle .card-media img {
-  transform: scale(1.16);
-  transform-origin: 48% 78%;
+  transform: scale(1.32);
+  transform-origin: 46% 74%;
 }
 
 .card-media--fallback {
@@ -788,7 +788,7 @@ a:focus-visible {
 
 @media (max-width: 374px) {
   .item-card {
-    min-height: 168px;
+    min-height: 184px;
   }
 
   .card-title {
@@ -1265,7 +1265,7 @@ a:focus-visible {
 /* ==================== PRODUCT DETAIL BOTTOM SHEET ==================== */
 .product-hero {
   position: relative;
-  height: 256px;
+  height: 292px;
   flex-shrink: 0;
   background:
     radial-gradient(ellipse 68% 72% at 50% 62%, rgba(124, 18, 46, 0.44) 0%, rgba(14, 6, 8, 0) 72%),
@@ -1297,8 +1297,8 @@ a:focus-visible {
   object-fit: contain;
   object-position: center bottom;
   display: block;
-  transform: scale(1.12);
-  transform-origin: center 76%;
+  transform: scale(1.26);
+  transform-origin: center 72%;
 }
 
 .product-hero-badge {
