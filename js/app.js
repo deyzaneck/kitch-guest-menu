@@ -358,19 +358,19 @@ function renderItemCard(item) {
           </h4>
           <span class="card-vol mono">${escapeHtml(volText)}</span>
         </div>
-        <div class="card-footer">
-          <div class="card-price mono">${priceHtml}</div>
-          <button
-            class="card-add-btn ${inCartQty > 0 ? "has-qty" : ""}"
-            type="button"
-            data-action="quick-add"
-            data-id="${item.id}"
-            aria-label="${escapeHtml(addAriaLabel)}"
-          >
-            ${icon("plus", 20)}
-            ${qtyBadgeHtml}
-          </button>
-        </div>
+      </div>
+      <div class="card-footer">
+        <div class="card-price mono">${priceHtml}</div>
+        <button
+          class="card-add-btn ${inCartQty > 0 ? "has-qty" : ""}"
+          type="button"
+          data-action="quick-add"
+          data-id="${item.id}"
+          aria-label="${escapeHtml(addAriaLabel)}"
+        >
+          ${icon("plus", 20)}
+          ${qtyBadgeHtml}
+        </button>
       </div>
     </article>`;
 }

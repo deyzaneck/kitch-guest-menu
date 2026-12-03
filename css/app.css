@@ -541,7 +541,8 @@ a:focus-visible {
     linear-gradient(180deg, #160A0E 0%, #0E0608 100%);
   overflow: hidden;
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
+  justify-content: space-between;
   min-width: 0;
   transition:
     border-color var(--dur-fast) var(--ease-ui),
@@ -565,7 +566,7 @@ a:focus-visible {
   position: absolute;
   left: 0;
   top: 0;
-  bottom: 0;
+  bottom: 12px;
   width: 62%;
   z-index: -1;
   pointer-events: none;
@@ -582,8 +583,8 @@ a:focus-visible {
   display: block;
   transform: scale(1.42);
   transform-origin: 44% 72%;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 86%, transparent 100%);
 }
 
 .item-card.is-bottle .card-media img {
@@ -639,23 +640,25 @@ a:focus-visible {
   pointer-events: none;
 }
 
-/* Правая ~54% текстовая колонка */
+/* Правая ~56% текстовая колонка */
 .card-body {
   margin-left: 44%;
   width: 56%;
   min-width: 0;
-  padding: 12px 12px 12px 4px;
+  padding: 12px 12px 4px 4px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
 }
 
 .card-head {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  text-shadow: 0 1px 6px rgba(14, 6, 8, 0.88);
 }
 
 .card-title {
@@ -682,7 +685,7 @@ a:focus-visible {
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: break-word;
-  hyphens: auto;
+  hyphens: none;
   width: 100%;
 }
 
@@ -712,18 +715,35 @@ a:focus-visible {
 }
 
 .card-footer {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 6px 10px 10px 10px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
   min-width: 0;
+  pointer-events: none;
 }
 
 .card-price {
-  font-size: 17px;
+  display: inline-flex;
+  align-items: baseline;
+  padding: 6px 11px;
+  border-radius: var(--r-pill);
+  background: rgba(16, 7, 10, 0.84);
+  border: 1px solid rgba(232, 194, 132, 0.34);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--gold-bright);
   white-space: nowrap;
+  max-width: calc(100% - 52px);
 }
 
 .card-price-prefix {
@@ -737,7 +757,8 @@ a:focus-visible {
 .card-add-btn {
   position: relative;
   z-index: 3;
-  align-self: flex-end;
+  flex-shrink: 0;
+  pointer-events: auto;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -786,6 +807,18 @@ a:focus-visible {
   justify-content: center;
 }
 
+@media (min-width: 700px) {
+  .card-media {
+    width: 50%;
+  }
+
+  .card-body {
+    margin-left: 50%;
+    width: 50%;
+    padding: 14px 14px 4px 6px;
+  }
+}
+
 @media (max-width: 374px) {
   .item-card {
     min-height: 184px;
@@ -796,11 +829,16 @@ a:focus-visible {
   }
 
   .card-price {
-    font-size: 16px;
+    font-size: 14px;
+    padding: 5px 9px;
   }
 
   .card-body {
-    padding: 10px 10px 10px 4px;
+    padding: 10px 10px 4px 4px;
+  }
+
+  .card-footer {
+    padding: 4px 8px 8px 8px;
   }
 }
 
