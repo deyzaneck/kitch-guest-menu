@@ -105,6 +105,7 @@ const el = {
   receiptSheet: document.getElementById("receiptSheet"),
   receiptMeta: document.getElementById("receiptMeta"),
   flipReceiptBtn: document.getElementById("flipReceiptBtn"),
+  receiptHintIcon: document.getElementById("receiptHintIcon"),
   receiptItems: document.getElementById("receiptItems"),
   rcptPayCard: document.getElementById("rcptPayCard"),
   rcptPayCash: document.getElementById("rcptPayCash"),
@@ -153,6 +154,7 @@ function initStaticIcons() {
   el.closePickerBtn.innerHTML = icon("close", 20);
   el.clearCartBtn.innerHTML = `${icon("trash", 16)}<span>Очистить</span>`;
   el.flipReceiptBtn.innerHTML = `${icon("rotate", 16)}<span>180°</span>`;
+  el.receiptHintIcon.innerHTML = icon("cocktails", 18);
   el.receiptEditBtn.innerHTML = `${icon("arrowLeft", 16)}<span>Изменить</span>`;
 }
 

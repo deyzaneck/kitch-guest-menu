@@ -1946,6 +1946,29 @@ a:focus-visible {
   color: #FFFDF9;
 }
 
+.receipt-bartender-hint {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  background: linear-gradient(90deg, #6E1029 0%, #8E1636 50%, #6E1029 100%);
+  color: #FFFDF9;
+  border-bottom: 1.5px solid #C99A5B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.receipt-hint-icon {
+  display: inline-flex;
+  align-items: center;
+  color: #E8C284;
+  flex-shrink: 0;
+}
+
 .receipt-cols {
   flex-shrink: 0;
   padding: 6px 16px;
