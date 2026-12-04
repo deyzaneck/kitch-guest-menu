@@ -6,6 +6,7 @@ import {
   ITEMS_BY_ID
 } from "./menu-data.js";
 import {
+  DEFAULT_CART_TTL_MS,
   createEmptyCart,
   makeLineKey,
   addLine,
@@ -14,6 +15,8 @@ import {
   getCartTotals,
   formatRub,
   formatLineModifiers,
+  matchesSearchQuery,
+  getThumbPhotoPath,
   computeUpsells,
   applyUpsell,
   replaceSinglesWithTinctureSet,
@@ -50,8 +53,10 @@ const state = {
   picker: null, // { type: 'flavor'|'tincture_set', item, variantId, counts: Map, replaceSingles: boolean }
   flipped: false,
   toastTimer: null,
+  searchTimer: null,
   undoAction: null,
-  lastFocus: null
+  focusStack: [],
+  wakeLock: null
 };
 
 const el = {
@@ -169,8 +174,13 @@ function saveCart() {
 function loadSavedCart() {
   try {
     const raw = localStorage.getItem(STORAGE_CART);
-    const restored = raw ? deserializeOrder(raw, ITEMS_BY_ID) : null;
-    if (restored) state.cart = restored;
+    if (!raw) return;
+    const restored = deserializeOrder(raw, ITEMS_BY_ID, { maxAgeMs: DEFAULT_CART_TTL_MS });
+    if (restored) {
+      state.cart = restored;
+    } else {
+      localStorage.removeItem(STORAGE_CART);
+    }
   } catch {
     // ignore
   }
@@ -189,9 +199,41 @@ function saveLastOrder(cart) {
 function loadLastOrder() {
   try {
     const raw = localStorage.getItem(STORAGE_LAST_ORDER);
-    return raw ? deserializeOrder(raw, ITEMS_BY_ID) : null;
+    return raw ? deserializeOrder(raw, ITEMS_BY_ID, { maxAgeMs: null }) : null;
   } catch {
     return null;
+  }
+}
+
+function isConstrainedNetwork() {
+  const conn = navigator?.connection || navigator?.mozConnection || navigator?.webkitConnection;
+  if (!conn) return false;
+  return Boolean(conn.saveData || conn.effectiveType === "slow-2g" || conn.effectiveType === "2g");
+}
+
+async function acquireReceiptWakeLock() {
+  if (el.receiptModal.hidden || state.wakeLock) return;
+  if (!navigator?.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+  try {
+    const sentinel = await navigator.wakeLock.request("screen");
+    if (el.receiptModal.hidden) {
+      sentinel?.release?.().catch(() => {});
+      return;
+    }
+    state.wakeLock = sentinel;
+    sentinel?.addEventListener?.("release", () => {
+      if (state.wakeLock === sentinel) state.wakeLock = null;
+    });
+  } catch {
+    // Wake Lock недоступен или отклонён системой (например, режим энергосбережения)
+  }
+}
+
+function releaseReceiptWakeLock() {
+  const sentinel = state.wakeLock;
+  state.wakeLock = null;
+  if (sentinel && typeof sentinel.release === "function") {
+    sentinel.release().catch(() => {});
   }
 }
 
@@ -230,13 +272,42 @@ function showToast(text, undoFn = null) {
   state.toastTimer = setTimeout(hideToast, 3400);
 }
 
+function pushModalFocus() {
+  if (document.activeElement && document.activeElement !== document.body) {
+    state.focusStack.push(document.activeElement);
+  }
+}
+
+function popModalFocus() {
+  const target = state.focusStack.pop();
+  if (target && typeof target.focus === "function" && target.isConnected !== false) {
+    target.focus();
+  }
+}
+
 function syncBodyLock() {
-  const anyOpen =
-    !el.productModal.hidden ||
-    !el.cartDrawer.hidden ||
-    !el.pickerModal.hidden ||
-    !el.receiptModal.hidden;
+  const modals = [el.cartDrawer, el.productModal, el.pickerModal, el.receiptModal];
+  const openModals = modals.filter((m) => !m.hidden);
+  const anyOpen = openModals.length > 0;
+  const topModal = anyOpen ? openModals[openModals.length - 1] : null;
+
   document.body.classList.toggle("modal-open", anyOpen);
+
+  const bgNodes = [
+    document.querySelector(".topbar"),
+    document.querySelector(".cat-dock"),
+    document.querySelector(".controls-bar"),
+    el.menuContainer,
+    el.cartDock
+  ];
+  for (const node of bgNodes) {
+    if (node) node.inert = anyOpen;
+  }
+
+  for (const modal of modals) {
+    if (!modal) continue;
+    modal.inert = !modal.hidden && modal !== topModal;
+  }
 }
 
 function renderRepeatBanner() {
@@ -260,7 +331,7 @@ function renderFilters() {
     const selected = state.category === cat.id;
     const label = cat.tileLabel || cat.label;
     return `
-      <button class="cat-tab" type="button" role="tab" aria-selected="${selected}" data-cat="${cat.id}">
+      <button class="cat-tab" type="button" role="tab" aria-selected="${selected}" tabindex="${selected ? "0" : "-1"}" data-cat="${cat.id}">
         ${icon(cat.icon || cat.id, 24)}
         <span class="cat-tab-label">${escapeHtml(label)}</span>
       </button>`;
@@ -302,7 +373,7 @@ function needsDetailOnQuickAdd(item) {
   );
 }
 
-function renderItemCard(item) {
+function renderItemCard(item, cardIndex = 99) {
   const inCartQty = getTotalQtyForItem(item.id);
   const isBottle = Boolean(item.photo && item.photo.includes("/bottles/"));
   const isFeatured = Boolean(
@@ -338,16 +409,24 @@ function renderItemCard(item) {
   const qtyBadgeHtml =
     inCartQty > 0 ? `<span class="card-qty-pill mono">${inCartQty}</span>` : "";
 
+  const thumbPhoto = getThumbPhotoPath(item.photo) || item.photo;
+  const useResponsiveSrcset = !isConstrainedNetwork() && thumbPhoto !== item.photo;
+  const srcsetAttr = useResponsiveSrcset
+    ? ` srcset="${escapeHtml(thumbPhoto)} 400w, ${escapeHtml(item.photo)} 1024w" sizes="(max-width: 699px) 130px, (max-width: 1059px) 160px, 180px"`
+    : "";
+  const loadingAttr = cardIndex < 6 ? "eager" : "lazy";
+  const priorityAttr = cardIndex < 4 ? ' fetchpriority="high"' : "";
+
   return `
     <article class="${cardClasses.join(" ")}" data-item-id="${item.id}">
       ${badgeHtml}
       <div class="card-media">
         <img
-          src="${escapeHtml(item.photo)}"
+          src="${escapeHtml(thumbPhoto)}"${srcsetAttr}
           alt="${escapeHtml(item.name)}"
           width="240"
           height="300"
-          loading="lazy"
+          loading="${loadingAttr}"${priorityAttr}
           decoding="async"
         >
       </div>
@@ -378,15 +457,36 @@ function renderItemCard(item) {
 }
 
 function getFilteredItems() {
-  const q = state.query.trim().toLowerCase();
+  const q = state.query.trim();
   return MENU_ITEMS.filter((item) => {
     if (state.category !== "all" && item.category !== state.category) return false;
     if (state.mood !== "all" && !item.tags.includes(state.mood)) return false;
-    if (q) {
-      const hay = `${item.name} ${item.description} ${item.subcategory}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
+    if (q && !matchesSearchQuery(item, q)) return false;
     return true;
+  });
+}
+
+function syncCatalogCartState() {
+  const cards = el.menuContainer.querySelectorAll(".item-card[data-item-id]");
+  if (!cards.length) return;
+  cards.forEach((card) => {
+    const itemId = card.dataset.itemId;
+    const qty = getTotalQtyForItem(itemId);
+    card.classList.toggle("is-in-cart", qty > 0);
+    const btn = card.querySelector(".card-add-btn");
+    if (!btn) return;
+    btn.classList.toggle("has-qty", qty > 0);
+    let pill = btn.querySelector(".card-qty-pill");
+    if (qty > 0) {
+      if (!pill) {
+        pill = document.createElement("span");
+        pill.className = "card-qty-pill mono";
+        btn.appendChild(pill);
+      }
+      pill.textContent = String(qty);
+    } else if (pill) {
+      pill.remove();
+    }
   });
 }
 
@@ -419,6 +519,7 @@ function renderCatalog() {
 
   const catOrder = CATEGORIES.filter((c) => c.id !== "all");
   const sectionsHtml = [];
+  let cardIndex = 0;
 
   for (const cat of catOrder) {
     const catItems = items.filter((it) => it.category === cat.id);
@@ -441,7 +542,7 @@ function renderCatalog() {
         <div class="subcat-group">
           <h3 class="subcat-title">${escapeHtml(grp.title)}</h3>
           <div class="item-grid">
-            ${grp.items.map(renderItemCard).join("")}
+            ${grp.items.map((it) => renderItemCard(it, cardIndex++)).join("")}
           </div>
         </div>`
       )
@@ -483,8 +584,13 @@ function renderProductModal() {
   const variant = item.variants.find((v) => v.id === pm.variantId) || item.variants[0];
   const inCartQty = getTotalQtyForItem(item.id);
 
+  const thumbPhoto = getThumbPhotoPath(item.photo) || item.photo;
+  const heroSrcset =
+    !isConstrainedNetwork() && thumbPhoto !== item.photo
+      ? ` srcset="${escapeHtml(thumbPhoto)} 400w, ${escapeHtml(item.photo)} 1024w" sizes="(max-width: 640px) 88vw, 480px"`
+      : "";
   el.productHeroMedia.innerHTML = `
-    <img src="${escapeHtml(item.photo)}" alt="${escapeHtml(item.name)}" width="320" height="400" decoding="async">`;
+    <img src="${escapeHtml(thumbPhoto)}"${heroSrcset} alt="${escapeHtml(item.name)}" width="320" height="400" decoding="async">`;
   const heroImg = el.productHeroMedia.querySelector("img");
   heroImg?.addEventListener(
     "error",
@@ -657,7 +763,7 @@ function renderProductModal() {
 function openProductModal(itemId) {
   const item = ITEMS_BY_ID[itemId];
   if (!item) return;
-  state.lastFocus = document.activeElement;
+  pushModalFocus();
   state.productModal = {
     item,
     variantId: item.variants[0].id,
@@ -672,10 +778,12 @@ function openProductModal(itemId) {
   el.closeProductBtn.focus();
 }
 
-function closeProductModal() {
+function closeProductModal({ restoreFocus = true } = {}) {
+  if (el.productModal.hidden) return;
   el.productModal.hidden = true;
   state.productModal = null;
   syncBodyLock();
+  if (restoreFocus) popModalFocus();
 }
 
 /* ==================== FLOATING CART DOCK ==================== */
@@ -743,8 +851,9 @@ function renderCartDrawer() {
       const mods = formatLineModifiers(line);
       const lineTotal = line.unitPrice * line.qty;
 
-      const thumbHtml = item?.photo
-        ? `<div class="cart-line-thumb"><img src="${escapeHtml(item.photo)}" alt="" width="44" height="52" loading="lazy"></div>`
+      const thumbSrc = item?.photo ? getThumbPhotoPath(item.photo) || item.photo : "";
+      const thumbHtml = thumbSrc
+        ? `<div class="cart-line-thumb"><img src="${escapeHtml(thumbSrc)}" alt="" width="44" height="52" loading="lazy" decoding="async"></div>`
         : "";
 
       const iceHtml =
@@ -825,16 +934,18 @@ function renderCartDrawer() {
 
 function openCartDrawer() {
   if (state.cart.lines.length === 0) return;
-  state.lastFocus = document.activeElement;
+  pushModalFocus();
   renderCartDrawer();
   el.cartDrawer.hidden = false;
   syncBodyLock();
   el.closeCartBtn.focus();
 }
 
-function closeCartDrawer() {
+function closeCartDrawer({ restoreFocus = true } = {}) {
+  if (el.cartDrawer.hidden) return;
   el.cartDrawer.hidden = true;
   syncBodyLock();
+  if (restoreFocus) popModalFocus();
 }
 
 /* ==================== PICKER (5-TINCTURE SET & FLAVOR) ==================== */
@@ -883,7 +994,7 @@ function renderTinctureSetPickerBody() {
 }
 
 function openTinctureSetPicker(prefillFlavors = [], replaceSingles = false) {
-  state.lastFocus = document.activeElement;
+  pushModalFocus();
   const counts = new Map();
   for (const flv of prefillFlavors) {
     if (getPickedTotalCount(counts) < 5) {
@@ -905,10 +1016,12 @@ function openTinctureSetPicker(prefillFlavors = [], replaceSingles = false) {
   el.closePickerBtn.focus();
 }
 
-function closePickerModal() {
+function closePickerModal({ restoreFocus = true } = {}) {
+  if (el.pickerModal.hidden) return;
   el.pickerModal.hidden = true;
   state.picker = null;
   syncBodyLock();
+  if (restoreFocus) popModalFocus();
 }
 
 /* ==================== ONE-SCREEN BARTENDER RECEIPT ==================== */
@@ -973,29 +1086,33 @@ function renderReceipt() {
 function openReceiptModal() {
   if (state.cart.lines.length === 0) return;
   hideToast();
-  const openedFromMainView = el.cartDrawer.hidden;
-  closeCartDrawer();
-  closeProductModal();
-  if (openedFromMainView) state.lastFocus = document.activeElement;
+  const openedFromMainView = el.cartDrawer.hidden && el.productModal.hidden;
+  closeCartDrawer({ restoreFocus: false });
+  closeProductModal({ restoreFocus: false });
+  if (openedFromMainView) pushModalFocus();
   state.flipped = false;
   el.receiptSheet.classList.remove("is-flipped");
   el.flipReceiptBtn.setAttribute("aria-pressed", "false");
   el.receiptModal.hidden = false;
   syncBodyLock();
   renderReceipt();
+  acquireReceiptWakeLock();
   el.receiptEditBtn.focus();
 }
 
-function closeReceiptModal() {
+function closeReceiptModal({ restoreFocus = true } = {}) {
+  if (el.receiptModal.hidden) return;
   el.receiptModal.hidden = true;
   state.flipped = false;
   el.receiptSheet.classList.remove("is-flipped");
+  releaseReceiptWakeLock();
   syncBodyLock();
+  if (restoreFocus) popModalFocus();
 }
 
 function refreshAllUI() {
   saveCart();
-  renderCatalog();
+  syncCatalogCartState();
   renderCartDock();
   if (!el.cartDrawer.hidden) renderCartDrawer();
   if (!el.receiptModal.hidden) renderReceipt();
@@ -1053,10 +1170,16 @@ function bindEvents() {
   el.searchInput.addEventListener("input", () => {
     state.query = el.searchInput.value;
     el.searchClear.hidden = state.query.length === 0;
-    renderCatalog();
+    clearTimeout(state.searchTimer);
+    if (state.query.trim() === "") {
+      renderCatalog();
+      return;
+    }
+    state.searchTimer = setTimeout(renderCatalog, 120);
   });
 
   el.searchClear.addEventListener("click", () => {
+    clearTimeout(state.searchTimer);
     state.query = "";
     el.searchInput.value = "";
     el.searchClear.hidden = true;
@@ -1068,6 +1191,27 @@ function bindEvents() {
     const btn = e.target.closest("[data-cat]");
     if (!btn) return;
     selectCategory(btn.dataset.cat);
+  });
+
+  el.categoryTabs.addEventListener("keydown", (e) => {
+    const currentIdx = CATEGORIES.findIndex((c) => c.id === state.category);
+    if (currentIdx < 0) return;
+    let nextIdx = -1;
+    if (e.key === "ArrowRight") {
+      nextIdx = (currentIdx + 1) % CATEGORIES.length;
+    } else if (e.key === "ArrowLeft") {
+      nextIdx = (currentIdx - 1 + CATEGORIES.length) % CATEGORIES.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = CATEGORIES.length - 1;
+    }
+    if (nextIdx < 0) return;
+    e.preventDefault();
+    const nextCat = CATEGORIES[nextIdx];
+    selectCategory(nextCat.id);
+    const activeTab = el.categoryTabs.querySelector(`[data-cat="${nextCat.id}"]`);
+    activeTab?.focus?.();
   });
 
   el.moodChips.addEventListener("click", (e) => {
@@ -1109,7 +1253,7 @@ function bindEvents() {
   });
 
   // Product Detail Modal interactions
-  el.closeProductBtn.addEventListener("click", closeProductModal);
+  el.closeProductBtn.addEventListener("click", () => closeProductModal());
   el.productModal.addEventListener("click", (e) => {
     if (e.target === el.productModal) {
       closeProductModal();
@@ -1156,7 +1300,7 @@ function bindEvents() {
       return;
     }
     if (act === "launch-set") {
-      closeProductModal();
+      closeProductModal({ restoreFocus: false });
       openTinctureSetPicker([], false);
       return;
     }
@@ -1190,7 +1334,7 @@ function bindEvents() {
   });
 
   el.openCartBtn.addEventListener("click", openCartDrawer);
-  el.closeCartBtn.addEventListener("click", closeCartDrawer);
+  el.closeCartBtn.addEventListener("click", () => closeCartDrawer());
   el.cartDrawer.addEventListener("click", (e) => {
     if (e.target === el.cartDrawer) closeCartDrawer();
   });
@@ -1256,7 +1400,7 @@ function bindEvents() {
     });
   });
 
-  el.closePickerBtn.addEventListener("click", closePickerModal);
+  el.closePickerBtn.addEventListener("click", () => closePickerModal());
   el.pickerModal.addEventListener("click", (e) => {
     if (e.target === el.pickerModal) closePickerModal();
   });
@@ -1326,7 +1470,7 @@ function bindEvents() {
     requestAnimationFrame(fitReceiptToViewport);
   });
 
-  el.receiptEditBtn.addEventListener("click", closeReceiptModal);
+  el.receiptEditBtn.addEventListener("click", () => closeReceiptModal());
 
   el.receiptDoneBtn.addEventListener("click", () => {
     const snapshot = state.cart;
@@ -1354,16 +1498,18 @@ function bindEvents() {
     if (e.key !== "Escape") return;
     if (!el.pickerModal.hidden) {
       closePickerModal();
-      state.lastFocus?.focus?.();
     } else if (!el.productModal.hidden) {
       closeProductModal();
-      state.lastFocus?.focus?.();
     } else if (!el.receiptModal.hidden) {
       closeReceiptModal();
-      state.lastFocus?.focus?.();
     } else if (!el.cartDrawer.hidden) {
       closeCartDrawer();
-      state.lastFocus?.focus?.();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !el.receiptModal.hidden) {
+      acquireReceiptWakeLock();
     }
   });
 

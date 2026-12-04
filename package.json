@@ -1,0 +1,12 @@
+{
+  "name": "kitch-guest-menu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Автономное мобильное барное меню Kitch (NFC / QR)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "optimize:media": "python scripts/optimize-media.py"
+  }
+}

@@ -3,6 +3,39 @@
  * Чистый ES-модуль без побочных эффектов — одинаково работает в браузере и Node.js.
  */
 
+export const MAX_LINE_QTY = 20;
+export const DEFAULT_CART_TTL_MS = 8 * 60 * 60 * 1000; // 8 часов
+
+function clampQty(qty) {
+  const n = Math.round(Number(qty));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(MAX_LINE_QTY, n);
+}
+
+export function normalizeSearchText(str) {
+  return String(str || "")
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function matchesSearchQuery(item, query) {
+  const q = normalizeSearchText(query);
+  if (!q) return true;
+  const aliases = Array.isArray(item?.aliases) ? item.aliases.join(" ") : "";
+  const hay = normalizeSearchText(
+    `${item?.name || ""} ${item?.description || ""} ${item?.subcategory || ""} ${aliases}`
+  );
+  return hay.includes(q);
+}
+
+export function getThumbPhotoPath(photoPath) {
+  if (typeof photoPath !== "string" || !photoPath) return "";
+  if (photoPath.includes("/assets/photos/thumbs/")) return photoPath;
+  return photoPath.replace("/assets/photos/", "/assets/photos/thumbs/");
+}
+
 export function createEmptyCart(payment = "card") {
   return {
     lines: [],
@@ -62,7 +95,7 @@ export function resolveVariant(item, variantId) {
 
 export function addLine(cart, item, options = {}) {
   const variant = resolveVariant(item, options.variantId);
-  const qtyToAdd = Math.max(1, Math.round(options.qty || 1));
+  const qtyToAdd = Math.max(1, clampQty(options.qty ?? 1));
   const style = options.style ?? (Array.isArray(item.styles) && item.styles.length ? item.styles[0] : "");
   const flavor = options.flavor ?? (Array.isArray(item.flavors) && item.flavors.length ? item.flavors[0] : "");
   const ice = options.ice ?? (Array.isArray(item.iceOptions) && item.iceOptions.length ? item.iceOptions[0] : "");
@@ -90,7 +123,7 @@ export function addLine(cart, item, options = {}) {
 
   const nextLines = cart.lines.map((l) => ({ ...l }));
   if (existingIdx >= 0) {
-    nextLines[existingIdx].qty += qtyToAdd;
+    nextLines[existingIdx].qty = Math.min(MAX_LINE_QTY, nextLines[existingIdx].qty + qtyToAdd);
   } else {
     nextLines.push(candidate);
   }
@@ -98,7 +131,7 @@ export function addLine(cart, item, options = {}) {
 }
 
 export function updateLineQty(cart, lineKey, nextQty) {
-  const qty = Math.round(nextQty);
+  const qty = clampQty(nextQty);
   if (qty <= 0) return removeLine(cart, lineKey);
   return {
     ...cart,
@@ -126,7 +159,9 @@ export function setLineIce(cart, lineKey, nextIce) {
     return {
       ...cart,
       lines: remaining.map((l) =>
-        makeLineKey(l) === newKey ? { ...l, qty: l.qty + target.qty } : { ...l }
+        makeLineKey(l) === newKey
+          ? { ...l, qty: Math.min(MAX_LINE_QTY, l.qty + target.qty) }
+          : { ...l }
       )
     };
   }
@@ -587,25 +622,42 @@ export function serializeOrder(cart) {
   });
 }
 
-export function deserializeOrder(raw, itemsById) {
+export function deserializeOrder(raw, itemsById, options = {}) {
+  const { maxAgeMs = DEFAULT_CART_TTL_MS, now = Date.now() } = options;
+  let parsed;
   try {
-    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (!parsed || !Array.isArray(parsed.lines)) return null;
-    let cart = createEmptyCart(parsed.payment);
-    for (const entry of parsed.lines) {
-      const item = itemsById[entry.itemId];
-      if (!item) continue;
+    parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch {
+    return null;
+  }
+  if (!parsed || !Array.isArray(parsed.lines)) return null;
+
+  if (maxAgeMs != null) {
+    const savedAt = Number(parsed.savedAt);
+    if (!Number.isFinite(savedAt) || now - savedAt > maxAgeMs) {
+      return null;
+    }
+  }
+
+  let cart = createEmptyCart(parsed.payment);
+  for (const entry of parsed.lines) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = itemsById[entry.itemId];
+    if (!item) continue;
+    const qty = clampQty(entry.qty);
+    if (qty <= 0) continue;
+    try {
       cart = addLine(cart, item, {
         variantId: entry.variantId,
         style: entry.style,
         flavor: entry.flavor,
         ice: entry.ice,
         setFlavors: entry.setFlavors,
-        qty: entry.qty
+        qty
       });
+    } catch {
+      // Пропускаем только повреждённую строку, сохраняя остальной заказ
     }
-    return cart.lines.length > 0 ? cart : null;
-  } catch {
-    return null;
   }
+  return cart.lines.length > 0 ? cart : null;
 }

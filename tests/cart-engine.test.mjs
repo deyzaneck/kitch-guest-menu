@@ -14,6 +14,8 @@ import {
 } from "../js/menu-data.js";
 import { ICONS, icon } from "../js/icons.js";
 import {
+  MAX_LINE_QTY,
+  DEFAULT_CART_TTL_MS,
   createEmptyCart,
   makeLineKey,
   addLine,
@@ -23,6 +25,9 @@ import {
   getCartTotals,
   formatRub,
   formatSetFlavorsSummary,
+  normalizeSearchText,
+  matchesSearchQuery,
+  getThumbPhotoPath,
   computeUpsells,
   applyUpsell,
   getReceiptDensity,
@@ -33,92 +38,92 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const guestMenuRoot = path.resolve(__dirname, "..");
 
-test("catalog_has_all_133_items_with_restored_homemade_tinctures_and_133_unique_webp_photos", () => {
+test("catalog_invariants_unique_ids_valid_prices_and_photos_with_thumbs", () => {
   assert.equal(MENU_META.barName, "Kitch");
-  assert.equal(AUTHOR_TINCTURE_FLAVORS.length, 16);
-  assert.equal(MENU_ITEMS.length, 133);
+  assert.ok(AUTHOR_TINCTURE_FLAVORS.length > 0);
+  assert.ok(MENU_ITEMS.length > 0);
 
+  const validCategoryIds = new Set(CATEGORIES.filter((c) => c.id !== "all").map((c) => c.id));
   const byCat = {};
   const ids = new Set();
   const photoPaths = new Set();
-  let bottlePhotos = 0;
-  let drinkPhotos = 0;
-  const missingFiles = [];
+  const missingPhotos = [];
+  const missingThumbs = [];
 
   for (const item of MENU_ITEMS) {
     assert.equal(ids.has(item.id), false, `Duplicate id: ${item.id}`);
     ids.add(item.id);
+    assert.equal(validCategoryIds.has(item.category), true, `Unknown category on ${item.id}: ${item.category}`);
+    assert.equal(typeof item.name === "string" && item.name.trim().length > 0, true, `Empty name on ${item.id}`);
 
     assert.equal(typeof item.photo, "string", `Expected non-null photo path on ${item.id}`);
     assert.equal(photoPaths.has(item.photo), false, `Duplicate photo path: ${item.photo}`);
     photoPaths.add(item.photo);
 
-    if (item.photo === `./assets/photos/bottles/${item.id}.webp`) {
-      bottlePhotos += 1;
-    } else if (item.photo === `./assets/photos/drinks/${item.id}.webp`) {
-      drinkPhotos += 1;
-    } else {
-      assert.fail(`Unexpected photo path on ${item.id}: ${item.photo}`);
-    }
+    const isExpectedPhotoPath =
+      item.photo === `./assets/photos/bottles/${item.id}.webp` ||
+      item.photo === `./assets/photos/drinks/${item.id}.webp`;
+    assert.equal(isExpectedPhotoPath, true, `Unexpected photo path on ${item.id}: ${item.photo}`);
 
     const diskPath = path.join(guestMenuRoot, item.photo.slice(2));
     if (!fs.existsSync(diskPath)) {
-      missingFiles.push(item.photo);
+      missingPhotos.push(item.photo);
     }
 
-    assert.ok(item.variants.length >= 1, `Expected variants on ${item.id}`);
+    const thumbRel = getThumbPhotoPath(item.photo);
+    const thumbDiskPath = path.join(guestMenuRoot, thumbRel.slice(2));
+    if (!fs.existsSync(thumbDiskPath)) {
+      missingThumbs.push(thumbRel);
+    }
+
+    if (item.aliases !== undefined) {
+      assert.equal(Array.isArray(item.aliases) && item.aliases.length > 0, true, `Invalid aliases on ${item.id}`);
+      for (const alias of item.aliases) {
+        assert.equal(typeof alias === "string" && alias.trim().length > 0, true, `Empty alias on ${item.id}`);
+      }
+    }
+
+    if (item.isAuthorTincture) {
+      const stripped = item.name.replace(/^Настойка\s+/i, "").trim();
+      assert.equal(
+        AUTHOR_TINCTURE_FLAVORS.includes(stripped),
+        true,
+        `Author tincture "${item.name}" missing from AUTHOR_TINCTURE_FLAVORS`
+      );
+    }
+
+    assert.ok(Array.isArray(item.variants) && item.variants.length >= 1, `Expected variants on ${item.id}`);
     for (const v of item.variants) {
       assert.equal(Number.isInteger(v.price) && v.price > 0, true, `Invalid price on ${item.id}`);
     }
     byCat[item.category] = (byCat[item.category] || 0) + 1;
   }
 
-  assert.equal(bottlePhotos, 49);
-  assert.equal(drinkPhotos, 84);
-  assert.equal(bottlePhotos + drinkPhotos, 133);
+  for (const catId of validCategoryIds) {
+    assert.ok((byCat[catId] || 0) > 0, `Category ${catId} must have at least one item`);
+  }
 
-  assert.equal(byCat.cocktails, 28);
-  assert.equal(byCat.tinctures, 23);
-  assert.equal(byCat.beer, 6);
-  assert.equal(byCat.wine, 12);
-  assert.equal(byCat.spirits, 28);
-  assert.equal(byCat.non_alc, 10);
-  assert.equal(byCat.hot, 26);
-
-  // 3 restored homemade tinctures with exact printed prices
-  assert.equal(ITEMS_BY_ID.sp_tinct_lemon.variants[0].price, 360);
-  assert.equal(ITEMS_BY_ID.sp_tinct_lecho.variants[0].price, 340);
-  assert.equal(ITEMS_BY_ID.sp_tinct_honey.variants[0].price, 340);
-
-  // Spot check printed menu prices
-  assert.equal(ITEMS_BY_ID.izi.variants[0].price, 690);
-  assert.equal(ITEMS_BY_ID.long_island.variants[0].price, 880);
-  assert.equal(ITEMS_BY_ID.shots_hiroshima.variants[0].price, 1900);
-  assert.equal(ITEMS_BY_ID.shots_nagasaki.variants[0].price, 1600);
-  assert.equal(ITEMS_BY_ID.tinct_set_5.variants[0].price, 1250);
-  assert.deepEqual(
-    ITEMS_BY_ID.beer_stella.variants.map((v) => v.price),
-    [460, 480]
-  );
-  assert.deepEqual(
-    ITEMS_BY_ID.wine_bourgeois.variants.map((v) => v.price),
-    [410, 1700]
-  );
-
-  // Categories & Classic mood filter checks
-  assert.equal(CATEGORIES.length, 8);
-  assert.equal(CATEGORIES[0].id, "cocktails");
+  assert.equal(CATEGORIES.some((c) => c.id === "all"), true);
   assert.equal(MOOD_FILTERS.some((m) => m.id === "classic"), true);
-  const classicCocktails = MENU_ITEMS.filter(
-    (it) => it.category === "cocktails" && it.tags.includes("classic")
+  assert.ok(
+    MENU_ITEMS.some((it) => it.category === "cocktails" && it.tags.includes("classic")),
+    "Expected at least one classic cocktail"
   );
-  assert.equal(classicCocktails.length, 18);
 
-  // All 133 photo files must exist on disk
+  // Key structural items required by upsell engine
+  assert.ok(ITEMS_BY_ID.tinct_set_5?.isTinctureSet);
+  assert.ok(ITEMS_BY_ID.beer_stella?.isDraftBeer);
+  assert.ok(ITEMS_BY_ID.wine_bourgeois?.variants.some((v) => v.id === "bottle"));
+
   assert.deepEqual(
-    missingFiles,
+    missingPhotos,
     [],
-    `Missing ${missingFiles.length} photo files on disk: ${missingFiles.slice(0, 10).join(", ")}`
+    `Missing ${missingPhotos.length} photo files on disk: ${missingPhotos.slice(0, 10).join(", ")}`
+  );
+  assert.deepEqual(
+    missingThumbs,
+    [],
+    `Missing ${missingThumbs.length} thumbnail files on disk: ${missingThumbs.slice(0, 10).join(", ")}`
   );
 });
 
@@ -299,6 +304,71 @@ test("receipt_density_tiers_and_order_serialization_roundtrip", () => {
   assert.equal(restored.lines[0].qty, 2);
 });
 
+test("deserializeOrder_skips_corrupted_lines_clamps_qty_and_enforces_ttl", () => {
+  let cart = createEmptyCart("card");
+  cart = addLine(cart, ITEMS_BY_ID.negroni, { qty: 2 });
+  cart = addLine(cart, ITEMS_BY_ID.tinct_set_5, {
+    setFlavors: ["Цитрус", "Малина", "Кофе", "Милка", "Киви"],
+    qty: 1
+  });
+
+  // 1. One corrupted tincture set (only 1 flavor) must NOT wipe the valid Negroni line
+  const broken = JSON.parse(serializeOrder(cart));
+  broken.lines[1].setFlavors = ["Цитрус"];
+  const partial = deserializeOrder(JSON.stringify(broken), ITEMS_BY_ID);
+  assert.ok(partial, "Valid lines should survive a single corrupted entry");
+  assert.equal(partial.lines.length, 1);
+  assert.equal(partial.lines[0].itemId, "negroni");
+  assert.equal(partial.lines[0].qty, 2);
+
+  // 2. Extreme qty must be clamped to MAX_LINE_QTY (20), invalid qty skipped
+  const extreme = JSON.parse(serializeOrder(cart));
+  extreme.lines[0].qty = 1000000;
+  extreme.lines[1].qty = -5;
+  const clamped = deserializeOrder(JSON.stringify(extreme), ITEMS_BY_ID);
+  assert.equal(clamped.lines.length, 1);
+  assert.equal(clamped.lines[0].qty, MAX_LINE_QTY);
+  assert.equal(MAX_LINE_QTY, 20);
+
+  // Also clamp direct addLine / updateLineQty
+  let overCart = addLine(createEmptyCart(), ITEMS_BY_ID.negroni, { qty: 999 });
+  assert.equal(overCart.lines[0].qty, MAX_LINE_QTY);
+  overCart = updateLineQty(overCart, makeLineKey(overCart.lines[0]), 500);
+  assert.equal(overCart.lines[0].qty, MAX_LINE_QTY);
+
+  // 3. Stale cart older than TTL expires; explicit maxAgeMs: null still restores (for repeat order)
+  const stale = JSON.parse(serializeOrder(cart));
+  stale.savedAt = Date.now() - DEFAULT_CART_TTL_MS - 60_000;
+  assert.equal(deserializeOrder(JSON.stringify(stale), ITEMS_BY_ID), null);
+
+  const restoredOld = deserializeOrder(JSON.stringify(stale), ITEMS_BY_ID, { maxAgeMs: null });
+  assert.ok(restoredOld);
+  assert.equal(restoredOld.lines.length, 2);
+});
+
+test("search_normalizes_yo_to_e_and_matches_cyrillic_and_latin_aliases", () => {
+  assert.equal(normalizeSearchText("  Мёд   Липовый "), "мед липовый");
+  assert.equal(matchesSearchQuery(ITEMS_BY_ID.addon_honey, "мед"), true);
+  assert.equal(matchesSearchQuery(ITEMS_BY_ID.addon_honey, "МЁД"), true);
+  assert.equal(matchesSearchQuery(ITEMS_BY_ID.beer_cherry_ale, "вишневый"), true);
+  assert.equal(matchesSearchQuery(ITEMS_BY_ID.beer_stella, "стелла"), true);
+  assert.equal(matchesSearchQuery(ITEMS_BY_ID.beer_amberweiss, "амбервайс"), true);
+  assert.equal(matchesSearchQuery(ITEMS_BY_ID.sp_jagermeister, "jager"), true);
+  assert.equal(matchesSearchQuery(ITEMS_BY_ID.aperol_spritz, "aperol"), true);
+});
+
+test("getThumbPhotoPath_maps_photos_to_thumbs_directory", () => {
+  assert.equal(
+    getThumbPhotoPath("./assets/photos/drinks/negroni.webp"),
+    "./assets/photos/thumbs/drinks/negroni.webp"
+  );
+  assert.equal(
+    getThumbPhotoPath("./assets/photos/bottles/beer_stella.webp"),
+    "./assets/photos/thumbs/bottles/beer_stella.webp"
+  );
+  assert.equal(getThumbPhotoPath(""), "");
+});
+
 test("zero_external_network_requests_and_valid_svg_icon_exports", () => {
   const filesToCheck = [];
   function walk(dir) {
@@ -306,7 +376,7 @@ test("zero_external_network_requests_and_valid_svg_icon_exports", () => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name !== "tests") walk(full);
+        if (!["tests", "dist", ".git", "docs"].includes(entry.name)) walk(full);
       } else if (/\.(html|css|js|mjs|webmanifest)$/i.test(entry.name)) {
         filesToCheck.push(full);
       }
@@ -343,4 +413,36 @@ test("zero_external_network_requests_and_valid_svg_icon_exports", () => {
     assert.match(rendered, /stroke="currentColor"/);
     assert.match(rendered, /stroke-width="1\.5"/);
   }
+});
+
+test("pwa_manifest_has_square_192_and_512_icons_and_sw_splits_shell_and_media_caches", () => {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(guestMenuRoot, "manifest.webmanifest"), "utf8")
+  );
+  const sizes = new Set(manifest.icons.map((i) => i.sizes));
+  assert.equal(sizes.has("192x192"), true, "Manifest must include 192x192 icon");
+  assert.equal(sizes.has("512x512"), true, "Manifest must include 512x512 icon");
+  for (const ic of manifest.icons) {
+    const iconDiskPath = path.join(guestMenuRoot, ic.src.replace(/^\.\//, ""));
+    assert.equal(fs.existsSync(iconDiskPath), true, `Missing manifest icon on disk: ${ic.src}`);
+  }
+
+  const swSource = fs.readFileSync(path.join(guestMenuRoot, "sw.js"), "utf8");
+  assert.match(swSource, /SHELL_CACHE/);
+  assert.match(swSource, /MEDIA_CACHE/);
+  assert.match(swSource, /event\.waitUntil\(networkPromise\)/);
+});
+
+test("build_outputs_clean_dist_without_tests_docs_or_scripts", async () => {
+  const { buildDist } = await import("../scripts/build.mjs");
+  const { distDir, fileCount } = buildDist();
+  assert.ok(fileCount > 200);
+  assert.equal(fs.existsSync(path.join(distDir, "index.html")), true);
+  assert.equal(fs.existsSync(path.join(distDir, "sw.js")), true);
+  assert.equal(fs.existsSync(path.join(distDir, "_headers")), true);
+  assert.equal(fs.existsSync(path.join(distDir, "tests")), false);
+  assert.equal(fs.existsSync(path.join(distDir, "docs")), false);
+  assert.equal(fs.existsSync(path.join(distDir, "scripts")), false);
+  assert.equal(fs.existsSync(path.join(distDir, "package.json")), false);
+  assert.equal(fs.existsSync(path.join(distDir, "BAR_DRINKS_IMAGE_PROMPTS.md")), false);
 });

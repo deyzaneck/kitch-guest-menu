@@ -1612,4 +1612,74 @@ export const MENU_ITEMS = [
   }
 ];
 
+export const ITEM_ALIASES = {
+  pornstar: ["pornstar", "martini", "порн стар"],
+  negroni: ["negroni"],
+  aperol_spritz: ["aperol", "spritz", "апероль шприц"],
+  campari_spritz: ["campari", "spritz"],
+  sarti_spritz: ["sarti", "spritz"],
+  fiero_tonic: ["martini", "fiero", "tonic"],
+  mojito: ["mojito"],
+  long_island: ["long island", "лонг айлэнд"],
+  white_long_island: ["white long island"],
+  gin_collins: ["gin collins"],
+  whiskey_sour: ["whiskey sour", "виски саур"],
+  whiskey_sour_pf: ["whiskey sour", "passion fruit"],
+  gin_tonic: ["gin tonic", "g&t"],
+  vodka_energy: ["vodka energy"],
+  whiskey_cola: ["whiskey cola"],
+  rum_cola: ["rum cola", "cuba libre", "куба либре"],
+  white_russian: ["white russian"],
+  beer_stella: ["стелла", "стела", "артуа", "stella artois", "лагер"],
+  beer_amberweiss: ["амбервайс", "амбер вайс", "amber weiss", "пшеничное"],
+  beer_stella_na: ["стелла", "стела", "артуа", "безалкогольное пиво", "stella"],
+  beer_pabst: ["pabst", "pbr", "blue ribbon"],
+  wine_prosecco: ["prosecco", "просеко", "игристое"],
+  wine_pinot_grigio: ["pinot grigio"],
+  wine_sturmwolken: ["riesling", "рислинг"],
+  wine_tarapaca_sb: ["sauvignon blanc", "tarapaca"],
+  wine_tarapaca_cs: ["cabernet sauvignon", "tarapaca"],
+  sp_glengarry: ["glengarry"],
+  sp_ballantines: ["ballantines", "ballantine"],
+  sp_jim_beam: ["jim beam", "бурбон"],
+  sp_jameson: ["jameson", "джеймсон", "ирландский виски"],
+  sp_bushmills: ["bushmills"],
+  sp_jack_daniels: ["jack daniels", "jack daniel", "джек дэниелс", "джек"],
+  sp_dewars_8: ["dewars", "dewar"],
+  sp_chivas_12: ["chivas", "regal"],
+  sp_hennessy: ["hennessy", "хеннесси"],
+  sp_courvoisier: ["courvoisier", "курвуазье"],
+  sp_martini_bianco: ["martini", "bianco"],
+  sp_martini_fiero: ["martini", "fiero"],
+  sp_sarti_rosa: ["sarti", "rosa"],
+  sp_campari: ["campari"],
+  sp_sambuca: ["sambuca"],
+  sp_baileys: ["baileys", "бейлис"],
+  sp_absinthe: ["absinthe"],
+  sp_jagermeister: ["jagermeister", "jager", "ягер", "егер", "ягермейстер"],
+  sp_takamaka: ["takamaka"],
+  sp_captain_morgan: ["captain morgan", "морган"],
+  sp_tequila: ["tequila", "текила"],
+  sp_sherlock: ["sherlock"],
+  sp_beefeater: ["beefeater"],
+  sp_finlandia: ["finlandia"],
+  na_aperol_spritz: ["aperol", "spritz"],
+  na_mojito: ["mojito"],
+  soft_cola: ["cola", "coca cola", "кола", "кока кола"],
+  soft_tonic: ["tonic"],
+  soft_adrenaline: ["adrenaline", "энергетик"],
+  coffee_espresso: ["espresso"],
+  coffee_americano: ["americano"],
+  coffee_cappuccino: ["cappuccino"],
+  coffee_latte: ["latte"],
+  coffee_flat_white: ["flat white", "флет уайт"],
+  coffee_raf: ["raf"]
+};
+
+for (const item of MENU_ITEMS) {
+  if (ITEM_ALIASES[item.id]) {
+    item.aliases = ITEM_ALIASES[item.id];
+  }
+}
+
 export const ITEMS_BY_ID = Object.fromEntries(MENU_ITEMS.map((item) => [item.id, item]));
